@@ -322,3 +322,24 @@ test("Markdown rendering neutralises imported HTML and active Markdown", () => {
     /&#33;&#91;tracker&#93;&#40;https&#58;\/\/example&#46;test\/pixel&#41;/
   );
 });
+
+test("Markdown evidence links show identifiers with punctuation as real characters", async () => {
+  const report = analyseBundle(parseBundle({
+    format: "node-coroner.bundle.v1",
+    nodeVersion: "22.21.1",
+    outcome: { exitCode: 1, signal: null },
+    evidence: [{
+      id: "stderr_1.log",
+      kind: "stderr",
+      source: "captured stderr",
+      timestamp: "2026-07-24T01:00:00.000Z",
+      timestampQuality: "exact",
+      text: "unhandled rejection"
+    }]
+  }));
+  const supporting = toMarkdown(report).split("\n").find((line) => line.startsWith("Supporting evidence:"));
+  assert.doesNotMatch(supporting, /`[^`]*&#\d+;[^`]*`/);
+  assert.match(supporting, /stderr&#95;1&#46;log/);
+  const plain = toMarkdown(analyseBundle(await fixture("uncaught-exception")));
+  assert.match(plain, /Supporting evidence: `stderr-1`\./);
+});

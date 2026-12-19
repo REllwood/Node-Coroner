@@ -9,6 +9,13 @@ function inline(value) {
     });
 }
 
+// Code spans show character references literally, so an identifier only goes in a code span
+// when escaping leaves it unchanged. Otherwise the escaped text renders as the real characters.
+function evidenceId(value) {
+  const escaped = inline(value);
+  return escaped === String(value) ? `\`${escaped}\`` : escaped;
+}
+
 export function toText(report) {
   const outcome =
     report.observedOutcome.status === "clean-exit"
@@ -52,7 +59,7 @@ export function toMarkdown(report) {
       "",
       inline(hypothesis.explanation),
       "",
-      `Supporting evidence: ${hypothesis.supports.map((id) => `\`${inline(id)}\``).join(", ")}.`,
+      `Supporting evidence: ${hypothesis.supports.map(evidenceId).join(", ")}.`,
       ""
     );
     if (hypothesis.contradicts.length > 0) {
