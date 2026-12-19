@@ -10,7 +10,7 @@
 
 </div>
 
-When a Node.js process dies you're left with an exit code, some stderr and a hunch. Node Coroner reads what the process left behind and writes a short incident report: a timeline, the likely causes ranked cautiously, and a link from every claim back to the evidence behind it.
+When a Node.js process dies you are left with an exit code, some stderr and a hunch. Node Coroner reads what the process left behind and writes a short incident report: a timeline, the likely causes ranked cautiously, and a link from every claim back to the evidence behind it.
 
 ## What it does
 
@@ -40,7 +40,7 @@ The `fixtures` folder has a bundle for each kind of death: out of memory, uncaug
 
 ## Status
 
-v0.1 analyses saved evidence. It doesn't watch a live process, read system logs or symbolicate native dumps. Next up are importers for container and process-manager logs, and comparing repeated crashes.
+v0.1 analyses saved evidence. It does not watch a live process, read system logs or symbolicate native dumps. Next up are importers for container and process-manager logs, and comparing repeated crashes.
 
 ## Development
 
