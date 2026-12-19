@@ -40,6 +40,7 @@ const RULES = Object.freeze([
     match: /segmentation fault|native crash|fatal native|sigsegv|sigabrt/i,
     signals: ["SIGSEGV", "SIGABRT", "SIGBUS"],
     explanation: "The signal or diagnostic text is consistent with termination below ordinary JavaScript exception handling.",
+    inferredExplanation: "That signal would be consistent with termination below ordinary JavaScript exception handling.",
     next: "Preserve the matching executable and native symbols, then use a platform debugger or core-dump workflow."
   },
   {
@@ -49,6 +50,7 @@ const RULES = Object.freeze([
     match: /received sigterm|terminated by supervisor|killed by operator/i,
     signals: ["SIGTERM", "SIGKILL", "SIGINT", "SIGHUP"],
     explanation: "The observed signal is normally delivered by another process, an operator or the operating system.",
+    inferredExplanation: "That signal is normally delivered by another process, an operator or the operating system.",
     next: "Correlate the timestamp with supervisor, container and operating-system records outside this bundle."
   }
 ]);
@@ -101,7 +103,7 @@ export function analyseBundle(bundle) {
     if (signalMatch || corroborated || exitCodeMatch) supports.unshift("observed-outcome");
     const missing = matching.length === 0 ? ["No matching textual or diagnostic record was supplied."] : [];
     if (exitCodeMatch) {
-      missing.push(`No signal was recorded. Exit code ${bundle.outcome.exitCode} is commonly reported for ${inferredSignal}, but a process can also choose this exit code itself.`);
+      missing.push(`No signal was recorded, and a process can also exit with code ${bundle.outcome.exitCode} on its own.`);
     }
     const confidence = (signalMatch || corroborated) && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
     hypotheses.push({
@@ -109,7 +111,9 @@ export function analyseBundle(bundle) {
       category: rule.category,
       title: rule.title,
       confidence,
-      explanation: rule.explanation,
+      explanation: exitCodeMatch
+        ? `Exit code ${bundle.outcome.exitCode} usually means ${inferredSignal}, but no signal was recorded. ${rule.inferredExplanation}`
+        : rule.explanation,
       supports: [...new Set(supports)],
       contradicts: bundle.outcome.exitCode === 0 ? ["The recorded exit code is zero."] : [],
       missing,

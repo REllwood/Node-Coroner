@@ -83,15 +83,37 @@ test("signal exit codes without a recorded signal give low-confidence findings",
     outcome: { exitCode, signal: null },
     evidence: []
   }));
-  const expected = new Map([[137, "external-termination"], [139, "native-crash"], [143, "external-termination"]]);
-  for (const [exitCode, category] of expected) {
+  const expected = new Map([
+    [137, ["external-termination", "SIGKILL"]],
+    [139, ["native-crash", "SIGSEGV"]],
+    [143, ["external-termination", "SIGTERM"]]
+  ]);
+  for (const [exitCode, [category, signal]] of expected) {
     const report = outcomeOnly(exitCode);
     assert.deepEqual(report.hypotheses.map((item) => item.category), [category], `exit ${exitCode}`);
     assert.equal(report.hypotheses[0].confidence, "low");
     assert.deepEqual(report.hypotheses[0].supports, ["observed-outcome"]);
-    assert.ok(report.hypotheses[0].missing.some((item) => item.includes(`Exit code ${exitCode}`)));
+    const inferred = `Exit code ${exitCode} usually means ${signal}, but no signal was recorded.`;
+    assert.ok(report.hypotheses[0].explanation.startsWith(inferred), report.hypotheses[0].explanation);
+    assert.ok(report.hypotheses[0].missing.some((item) => item.includes(`exit with code ${exitCode}`)));
+    const text = toText(report);
+    const markdown = toMarkdown(report);
+    for (const rendered of [text, markdown, JSON.stringify(report)]) {
+      assert.doesNotMatch(rendered, /observed signal|The signal or diagnostic text/);
+    }
+    assert.match(text, new RegExp(`^ {2}${inferred.replaceAll(".", "\\.")}`, "m"));
+    assert.match(text, /^ {2}Missing: No matching textual or diagnostic record was supplied\. No signal was recorded/m);
   }
   assert.deepEqual(outcomeOnly(1).hypotheses, []);
+});
+
+test("a recorded signal keeps the observed-signal wording", async () => {
+  const report = analyseBundle(await fixture("external-termination"));
+  assert.equal(
+    report.hypotheses[0].explanation,
+    "The observed signal is normally delivered by another process, an operator or the operating system."
+  );
+  assert.doesNotMatch(toText(report), /Missing:/);
 });
 
 test("a clean exit does not manufacture an incident", async () => {

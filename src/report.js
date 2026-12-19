@@ -37,6 +37,7 @@ export function toText(report) {
       `[${hypothesis.confidence}] ${hypothesis.title} (${hypothesis.ruleId})`,
       `  ${hypothesis.explanation}`,
       `  Evidence: ${hypothesis.supports.join(", ")}`,
+      ...(hypothesis.missing.length > 0 ? [`  Missing: ${hypothesis.missing.join(" ")}`] : []),
       `  Next: ${hypothesis.nextCollectionStep}`
     );
   }
