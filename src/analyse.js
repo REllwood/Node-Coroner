@@ -18,7 +18,7 @@ const RULES = Object.freeze([
     id: "NC-UNCAUGHT",
     category: "uncaught-exception",
     title: "Uncaught JavaScript exception",
-    match: /uncaught exception|uncaughtexception|throw new [a-z]*error|^\s*at .+\(.+\.m?js:\d+/im,
+    match: /uncaught exception|uncaughtexception|throw new [a-z]*error|^\s*at .+\.[cm]?js:\d+/im,
     signals: [],
     explanation: "The final stderr evidence is consistent with an exception reaching the process boundary.",
     next: "Inspect the first application stack frame and reproduce with source maps and the same input."

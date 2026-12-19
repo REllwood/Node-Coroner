@@ -22,6 +22,48 @@ test("fixture suite distinguishes five common termination categories", async () 
   }
 });
 
+const stderrBundle = (text, outcome = { exitCode: 1, signal: null }) => parseBundle({
+  format: "node-coroner.bundle.v1",
+  nodeVersion: "22.21.1",
+  command: "node service.mjs",
+  outcome,
+  evidence: [{
+    id: "stderr-1",
+    kind: "stderr",
+    source: "captured stderr",
+    timestamp: "2026-07-24T01:00:00.000Z",
+    timestampQuality: "exact",
+    text
+  }]
+});
+
+test("uncaught exceptions are recognised from CommonJS and top-level module frames", () => {
+  const commonJs = [
+    "/srv/app/worker.cjs:1",
+    "TypeError: Cannot read properties of null (reading 'x')",
+    "    at submit (/srv/app/worker.cjs:1:26)",
+    "    at Object.<anonymous> (/srv/app/worker.cjs:2:1)",
+    "    at Module._compile (node:internal/modules/cjs/loader:1706:14)"
+  ].join("\n");
+  const topLevelModule = [
+    "SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)",
+    "    at JSON.parse (<anonymous>)",
+    "    at file:///srv/app/start.mjs:1:6",
+    "    at ModuleJob.run (node:internal/modules/esm/module_job:343:25)"
+  ].join("\n");
+  for (const text of [commonJs, topLevelModule]) {
+    const report = analyseBundle(stderrBundle(text));
+    assert.ok(report.hypotheses.some((item) => item.category === "uncaught-exception"), text);
+  }
+  const rejection = analyseBundle(stderrBundle([
+    "UnhandledPromiseRejection: The promise rejected with the reason \"upstream request rejected\".",
+    "    at throwUnhandledRejectionsMode (node:internal/process/promises:392:7)",
+    "    at process.processTicksAndRejections (node:internal/process/task_queues:106:32) {",
+    "  code: 'ERR_UNHANDLED_REJECTION'"
+  ].join("\n")));
+  assert.deepEqual(rejection.hypotheses.map((item) => item.category), ["unhandled-rejection"]);
+});
+
 test("a clean exit does not manufacture an incident", async () => {
   const report = analyseBundle(await fixture("clean-exit"));
   assert.equal(report.observedOutcome.status, "clean-exit");
