@@ -107,6 +107,20 @@ test("paths are redacted inside file URLs, option values and native stack frames
   assert.equal(report.sanitisation.replacementCount, 4);
 });
 
+test("named credentials are redacted whole when quoted, prefixed or JSON-keyed", () => {
+  const report = analyseBundle(stderrBundle([
+    'login failed password="correct horse battery staple"',
+    '{"level":50,"password":"json-hidden","msg":"login failed"}',
+    "DB_PASSWORD: prefixed-hidden",
+    "access_token: token-hidden",
+    "client_secret: 'quoted words hidden'"
+  ].join("\n")));
+  const text = report.timeline[0].text;
+  assert.doesNotMatch(text, /horse|battery|staple|hidden/);
+  assert.equal(report.sanitisation.replacementCount, 5);
+  assert.deepEqual(report.sanitisation.categories, ["named credential"]);
+});
+
 test("malformed and duplicate evidence is rejected", () => {
   const malformed = {
     format: "node-coroner.bundle.v1",
