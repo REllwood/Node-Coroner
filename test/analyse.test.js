@@ -134,6 +134,20 @@ test("credentials embedded in URLs are redacted while the host is kept", () => {
   assert.equal(report.sanitisation.replacementCount, 2);
 });
 
+test("Basic authorisation credentials are redacted and Bearer stays covered", () => {
+  const report = analyseBundle(stderrBundle([
+    "> Authorization: Basic dXNlcjpiYXNpYy1oaWRkZW4=",
+    "{\"authorization\":\"Basic YmFzaWMtaGlkZGVuOnF1b3RlZA==\"}",
+    "headers: { authorization: 'Bearer bearer-hidden-value' }",
+    "Basic authentication failed"
+  ].join("\n")));
+  const text = report.timeline[0].text;
+  assert.doesNotMatch(text, /dXNlcjpi|YmFzaWMt|bearer-hidden/);
+  assert.match(text, /Authorization: Basic \[redacted basic credential\]/);
+  assert.match(text, /Basic authentication failed/);
+  assert.deepEqual(report.sanitisation.categories, ["basic credential", "bearer credential"]);
+});
+
 test("malformed and duplicate evidence is rejected", () => {
   const malformed = {
     format: "node-coroner.bundle.v1",

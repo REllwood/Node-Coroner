@@ -1,6 +1,11 @@
 const SECRET_PATTERNS = [
   { label: "bearer credential", expression: /\bBearer\s+[A-Za-z0-9._~+\/-]{8,}/gi },
   {
+    label: "basic credential",
+    expression: /(\bauthori[sz]ation["']?\s*[=:]\s*["']?basic\s+)[A-Za-z0-9+\/]+=*/gi,
+    replacement: (_match, prefix) => `${prefix}[redacted basic credential]`
+  },
+  {
     label: "named credential",
     expression:
       /\b[\w-]{0,64}?(api[_-]?key|token|secret|password)["']?\s*[=:]\s*(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[^\s,;]+)/gi
