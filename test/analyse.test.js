@@ -76,6 +76,24 @@ test("heap exhaustion followed by SIGABRT ranks above a generic native abort", a
   assert.deepEqual(abort.hypotheses.map((item) => item.category), ["native-crash"]);
 });
 
+test("signal exit codes without a recorded signal give low-confidence findings", () => {
+  const outcomeOnly = (exitCode) => analyseBundle(parseBundle({
+    format: "node-coroner.bundle.v1",
+    nodeVersion: "22.21.1",
+    outcome: { exitCode, signal: null },
+    evidence: []
+  }));
+  const expected = new Map([[137, "external-termination"], [139, "native-crash"], [143, "external-termination"]]);
+  for (const [exitCode, category] of expected) {
+    const report = outcomeOnly(exitCode);
+    assert.deepEqual(report.hypotheses.map((item) => item.category), [category], `exit ${exitCode}`);
+    assert.equal(report.hypotheses[0].confidence, "low");
+    assert.deepEqual(report.hypotheses[0].supports, ["observed-outcome"]);
+    assert.ok(report.hypotheses[0].missing.some((item) => item.includes(`Exit code ${exitCode}`)));
+  }
+  assert.deepEqual(outcomeOnly(1).hypotheses, []);
+});
+
 test("a clean exit does not manufacture an incident", async () => {
   const report = analyseBundle(await fixture("clean-exit"));
   assert.equal(report.observedOutcome.status, "clean-exit");

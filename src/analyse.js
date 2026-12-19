@@ -53,6 +53,9 @@ const RULES = Object.freeze([
   }
 ]);
 
+// Shells and container runtimes report a death by signal as 128 plus the signal number.
+const SIGNALS_BY_EXIT_CODE = Object.freeze({ 137: "SIGKILL", 139: "SIGSEGV", 143: "SIGTERM" });
+
 function sanitiseEvidence(item, notices, safeId) {
   const safeSource = sanitiseText(item.source);
   const safeText = item.text === null ? null : sanitiseText(item.text);
@@ -83,6 +86,7 @@ export function analyseBundle(bundle) {
       ];
     })
   );
+  const inferredSignal = bundle.outcome.signal === null ? SIGNALS_BY_EXIT_CODE[bundle.outcome.exitCode] ?? null : null;
   const hypotheses = [];
   for (const rule of RULES) {
     const matching = timeline.filter((item) => rule.match.test(searchable(item)));
@@ -90,9 +94,15 @@ export function analyseBundle(bundle) {
     // A corroborating signal, such as the abort V8 raises after heap exhaustion, strengthens
     // matching records but never creates a hypothesis on its own.
     const corroborated = matching.length > 0 && (rule.corroboratingSignals ?? []).includes(bundle.outcome.signal);
-    if (matching.length === 0 && !signalMatch) continue;
+    // An exit code is indirect evidence of a signal, so on its own it only supports low confidence.
+    const exitCodeMatch = inferredSignal !== null && rule.signals.includes(inferredSignal);
+    if (matching.length === 0 && !signalMatch && !exitCodeMatch) continue;
     const supports = matching.map((item) => safeEvidenceIds.get(item.id));
-    if (signalMatch || corroborated) supports.unshift("observed-outcome");
+    if (signalMatch || corroborated || exitCodeMatch) supports.unshift("observed-outcome");
+    const missing = matching.length === 0 ? ["No matching textual or diagnostic record was supplied."] : [];
+    if (exitCodeMatch) {
+      missing.push(`No signal was recorded. Exit code ${bundle.outcome.exitCode} is commonly reported for ${inferredSignal}, but a process can also choose this exit code itself.`);
+    }
     const confidence = (signalMatch || corroborated) && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
     hypotheses.push({
       ruleId: rule.id,
@@ -102,7 +112,7 @@ export function analyseBundle(bundle) {
       explanation: rule.explanation,
       supports: [...new Set(supports)],
       contradicts: bundle.outcome.exitCode === 0 ? ["The recorded exit code is zero."] : [],
-      missing: matching.length === 0 ? ["No matching textual or diagnostic record was supplied."] : [],
+      missing,
       nextCollectionStep: rule.next
     });
   }
