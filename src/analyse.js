@@ -11,6 +11,7 @@ const RULES = Object.freeze([
     title: "JavaScript heap exhaustion",
     match: /heap out of memory|allocation failed|ineffective mark-compacts|javascript heap/i,
     signals: [],
+    corroboratingSignals: ["SIGABRT"],
     explanation: "The available artefacts are consistent with V8 failing to allocate within the JavaScript heap limit.",
     next: "Inspect allocation growth and heap limits, then reproduce with an appropriate diagnostic report or heap profile."
   },
@@ -86,10 +87,13 @@ export function analyseBundle(bundle) {
   for (const rule of RULES) {
     const matching = timeline.filter((item) => rule.match.test(searchable(item)));
     const signalMatch = bundle.outcome.signal !== null && rule.signals.includes(bundle.outcome.signal);
+    // A corroborating signal, such as the abort V8 raises after heap exhaustion, strengthens
+    // matching records but never creates a hypothesis on its own.
+    const corroborated = matching.length > 0 && (rule.corroboratingSignals ?? []).includes(bundle.outcome.signal);
     if (matching.length === 0 && !signalMatch) continue;
     const supports = matching.map((item) => safeEvidenceIds.get(item.id));
-    if (signalMatch) supports.unshift("observed-outcome");
-    const confidence = signalMatch && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
+    if (signalMatch || corroborated) supports.unshift("observed-outcome");
+    const confidence = (signalMatch || corroborated) && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
     hypotheses.push({
       ruleId: rule.id,
       category: rule.category,

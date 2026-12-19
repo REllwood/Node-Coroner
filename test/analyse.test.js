@@ -64,6 +64,18 @@ test("uncaught exceptions are recognised from CommonJS and top-level module fram
   assert.deepEqual(rejection.hypotheses.map((item) => item.category), ["unhandled-rejection"]);
 });
 
+test("heap exhaustion followed by SIGABRT ranks above a generic native abort", async () => {
+  const report = analyseBundle(await fixture("oom"));
+  assert.equal(report.hypotheses[0].category, "out-of-memory");
+  assert.equal(report.hypotheses[0].confidence, "high");
+  assert.ok(report.hypotheses[0].supports.includes("observed-outcome"));
+  const abort = analyseBundle(stderrBundle(
+    " 1: 0x104eb8b0c node::Abort(v8::FunctionCallbackInfo<v8::Value> const&) [/usr/local/bin/node]",
+    { exitCode: null, signal: "SIGABRT" }
+  ));
+  assert.deepEqual(abort.hypotheses.map((item) => item.category), ["native-crash"]);
+});
+
 test("a clean exit does not manufacture an incident", async () => {
   const report = analyseBundle(await fixture("clean-exit"));
   assert.equal(report.observedOutcome.status, "clean-exit");
