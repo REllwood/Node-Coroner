@@ -11,6 +11,7 @@ const RULES = Object.freeze([
     title: "JavaScript heap exhaustion",
     match: /heap out of memory|allocation failed|ineffective mark-compacts|javascript heap/i,
     signals: [],
+    corroboratingSignals: ["SIGABRT"],
     explanation: "The available artefacts are consistent with V8 failing to allocate within the JavaScript heap limit.",
     next: "Inspect allocation growth and heap limits, then reproduce with an appropriate diagnostic report or heap profile."
   },
@@ -18,7 +19,7 @@ const RULES = Object.freeze([
     id: "NC-UNCAUGHT",
     category: "uncaught-exception",
     title: "Uncaught JavaScript exception",
-    match: /uncaught exception|uncaughtexception|throw new [a-z]*error|^\s*at .+\(.+\.m?js:\d+/im,
+    match: /uncaught exception|uncaughtexception|throw new [a-z]*error|^\s*at .+\.[cm]?js:\d+/im,
     signals: [],
     explanation: "The final stderr evidence is consistent with an exception reaching the process boundary.",
     next: "Inspect the first application stack frame and reproduce with source maps and the same input."
@@ -39,6 +40,7 @@ const RULES = Object.freeze([
     match: /segmentation fault|native crash|fatal native|sigsegv|sigabrt/i,
     signals: ["SIGSEGV", "SIGABRT", "SIGBUS"],
     explanation: "The signal or diagnostic text is consistent with termination below ordinary JavaScript exception handling.",
+    inferredExplanation: "That signal would be consistent with termination below ordinary JavaScript exception handling.",
     next: "Preserve the matching executable and native symbols, then use a platform debugger or core-dump workflow."
   },
   {
@@ -48,9 +50,13 @@ const RULES = Object.freeze([
     match: /received sigterm|terminated by supervisor|killed by operator/i,
     signals: ["SIGTERM", "SIGKILL", "SIGINT", "SIGHUP"],
     explanation: "The observed signal is normally delivered by another process, an operator or the operating system.",
+    inferredExplanation: "That signal is normally delivered by another process, an operator or the operating system.",
     next: "Correlate the timestamp with supervisor, container and operating-system records outside this bundle."
   }
 ]);
+
+// Shells and container runtimes report a death by signal as 128 plus the signal number.
+const SIGNALS_BY_EXIT_CODE = Object.freeze({ 137: "SIGKILL", 139: "SIGSEGV", 143: "SIGTERM" });
 
 function sanitiseEvidence(item, notices, safeId) {
   const safeSource = sanitiseText(item.source);
@@ -82,23 +88,35 @@ export function analyseBundle(bundle) {
       ];
     })
   );
+  const inferredSignal = bundle.outcome.signal === null ? SIGNALS_BY_EXIT_CODE[bundle.outcome.exitCode] ?? null : null;
   const hypotheses = [];
   for (const rule of RULES) {
     const matching = timeline.filter((item) => rule.match.test(searchable(item)));
     const signalMatch = bundle.outcome.signal !== null && rule.signals.includes(bundle.outcome.signal);
-    if (matching.length === 0 && !signalMatch) continue;
+    // A corroborating signal, such as the abort V8 raises after heap exhaustion, strengthens
+    // matching records but never creates a hypothesis on its own.
+    const corroborated = matching.length > 0 && (rule.corroboratingSignals ?? []).includes(bundle.outcome.signal);
+    // An exit code is indirect evidence of a signal, so on its own it only supports low confidence.
+    const exitCodeMatch = inferredSignal !== null && rule.signals.includes(inferredSignal);
+    if (matching.length === 0 && !signalMatch && !exitCodeMatch) continue;
     const supports = matching.map((item) => safeEvidenceIds.get(item.id));
-    if (signalMatch) supports.unshift("observed-outcome");
-    const confidence = signalMatch && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
+    if (signalMatch || corroborated || exitCodeMatch) supports.unshift("observed-outcome");
+    const missing = matching.length === 0 ? ["No matching textual or diagnostic record was supplied."] : [];
+    if (exitCodeMatch) {
+      missing.push(`No signal was recorded, and a process can also exit with code ${bundle.outcome.exitCode} on its own.`);
+    }
+    const confidence = (signalMatch || corroborated) && matching.length > 0 ? "high" : matching.length > 0 || signalMatch ? "medium" : "low";
     hypotheses.push({
       ruleId: rule.id,
       category: rule.category,
       title: rule.title,
       confidence,
-      explanation: rule.explanation,
+      explanation: exitCodeMatch
+        ? `Exit code ${bundle.outcome.exitCode} usually means ${inferredSignal}, but no signal was recorded. ${rule.inferredExplanation}`
+        : rule.explanation,
       supports: [...new Set(supports)],
       contradicts: bundle.outcome.exitCode === 0 ? ["The recorded exit code is zero."] : [],
-      missing: matching.length === 0 ? ["No matching textual or diagnostic record was supplied."] : [],
+      missing,
       nextCollectionStep: rule.next
     });
   }

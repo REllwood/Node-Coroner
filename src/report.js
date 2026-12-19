@@ -9,6 +9,18 @@ function inline(value) {
     });
 }
 
+// Terminal output replaces control characters, including line breaks and escape sequences.
+function plain(value) {
+  return String(value).replaceAll(/[\u0000-\u001f\u007f-\u009f]+/g, " ");
+}
+
+// Code spans show character references literally, so an identifier only goes in a code span
+// when escaping leaves it unchanged. Otherwise the escaped text renders as the real characters.
+function evidenceId(value) {
+  const escaped = inline(value);
+  return escaped === String(value) ? `\`${escaped}\`` : escaped;
+}
+
 export function toText(report) {
   const outcome =
     report.observedOutcome.status === "clean-exit"
@@ -25,8 +37,14 @@ export function toText(report) {
       `[${hypothesis.confidence}] ${hypothesis.title} (${hypothesis.ruleId})`,
       `  ${hypothesis.explanation}`,
       `  Evidence: ${hypothesis.supports.join(", ")}`,
+      ...(hypothesis.missing.length > 0 ? [`  Missing: ${hypothesis.missing.join(" ")}`] : []),
       `  Next: ${hypothesis.nextCollectionStep}`
     );
+  }
+  if (report.timeline.length > 0) lines.push("Evidence timeline:");
+  for (const item of report.timeline) {
+    const excerpt = item.text ?? JSON.stringify(item.data);
+    lines.push(`  ${plain(item.timestamp)} [${plain(item.id)}] ${plain(item.source)}: ${plain(excerpt).slice(0, 500)}`);
   }
   lines.push(`Indexed ${report.timeline.length} sanitised evidence record(s).`);
   return lines.join("\n");
@@ -52,7 +70,7 @@ export function toMarkdown(report) {
       "",
       inline(hypothesis.explanation),
       "",
-      `Supporting evidence: ${hypothesis.supports.map((id) => `\`${inline(id)}\``).join(", ")}.`,
+      `Supporting evidence: ${hypothesis.supports.map(evidenceId).join(", ")}.`,
       ""
     );
     if (hypothesis.contradicts.length > 0) {

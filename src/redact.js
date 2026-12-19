@@ -1,6 +1,15 @@
 const SECRET_PATTERNS = [
   { label: "bearer credential", expression: /\bBearer\s+[A-Za-z0-9._~+\/-]{8,}/gi },
-  { label: "named credential", expression: /\b(api[_-]?key|token|secret|password)\s*[=:]\s*[^\s,;]+/gi },
+  {
+    label: "basic credential",
+    expression: /(\bauthori[sz]ation["']?\s*[=:]\s*["']?basic\s+)[A-Za-z0-9+\/]+=*/gi,
+    replacement: (_match, prefix) => `${prefix}[redacted basic credential]`
+  },
+  {
+    label: "named credential",
+    expression:
+      /\b[\w-]{0,64}?(api[_-]?key|token|secret|password)["']?\s*[=:]\s*(?:"(?:\\.|[^"\\\r\n])*"|'(?:\\.|[^'\\\r\n])*'|[^\s,;]+)/gi
+  },
   {
     label: "environment assignment",
     expression:
@@ -8,7 +17,12 @@ const SECRET_PATTERNS = [
     replacement: (_match, prefix, key) =>
       `${prefix}${key}=[redacted environment value]`
   },
-  { label: "Unix path", expression: /(?:^|[\s"'(])\/(?:Users|home|var|opt|srv|tmp)\/[^\s"')]+/g },
+  {
+    label: "URL credential",
+    expression: /\b([a-z][a-z0-9+.-]{0,31}:\/\/)[^\s:@\/]*:[^\s@\/]+@/gi,
+    replacement: (_match, scheme) => `${scheme}[redacted URL credential]@`
+  },
+  { label: "Unix path", expression: /(?<![\w./])(?:file:\/\/)?\/(?:Users|home|root|private|var|opt|srv|tmp)\/[^\s"')\]]+/g },
   { label: "Windows path", expression: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g }
 ];
 
@@ -37,6 +51,8 @@ function protectedFieldCategory(key) {
   ) {
     return "environment values";
   }
+  if (["host", "hostname"].includes(normalised)) return "host name";
+  if (normalised === "networkinterfaces") return "network interfaces";
   if (
     /(api.?key|authori[sz]ation|cookie|credential|passw(or)?d|secret|token)/i.test(
       String(key)
