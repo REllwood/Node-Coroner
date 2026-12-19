@@ -9,6 +9,11 @@ function inline(value) {
     });
 }
 
+// Terminal output replaces control characters, including line breaks and escape sequences.
+function plain(value) {
+  return String(value).replaceAll(/[\u0000-\u001f\u007f-\u009f]+/g, " ");
+}
+
 // Code spans show character references literally, so an identifier only goes in a code span
 // when escaping leaves it unchanged. Otherwise the escaped text renders as the real characters.
 function evidenceId(value) {
@@ -34,6 +39,11 @@ export function toText(report) {
       `  Evidence: ${hypothesis.supports.join(", ")}`,
       `  Next: ${hypothesis.nextCollectionStep}`
     );
+  }
+  if (report.timeline.length > 0) lines.push("Evidence timeline:");
+  for (const item of report.timeline) {
+    const excerpt = item.text ?? JSON.stringify(item.data);
+    lines.push(`  ${plain(item.timestamp)} [${plain(item.id)}] ${plain(item.source)}: ${plain(excerpt).slice(0, 500)}`);
   }
   lines.push(`Indexed ${report.timeline.length} sanitised evidence record(s).`);
   return lines.join("\n");

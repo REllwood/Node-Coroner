@@ -343,3 +343,15 @@ test("Markdown evidence links show identifiers with punctuation as real characte
   const plain = toMarkdown(analyseBundle(await fixture("uncaught-exception")));
   assert.match(plain, /Supporting evidence: `stderr-1`\./);
 });
+
+test("the text report includes a sanitised evidence timeline", async () => {
+  const text = toText(analyseBundle(await fixture("uncaught-exception")));
+  assert.match(text, /^Evidence timeline:$/m);
+  assert.match(
+    text,
+    /^ {2}2026-07-24T01:02:00\.000Z \[stderr-1\] captured stderr: Uncaught Exception: Error: order invariant failed {5}at submit \(\[redacted Unix path\]\)$/m
+  );
+  const coloured = toText(analyseBundle(stderrBundle("\u001b[31mFATAL ERROR: JavaScript heap out of memory\u001b[0m\nnext line")));
+  assert.doesNotMatch(coloured, /\u001b/);
+  assert.match(coloured, /captured stderr: .*heap out of memory.* next line$/m);
+});
