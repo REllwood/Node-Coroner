@@ -121,6 +121,19 @@ test("named credentials are redacted whole when quoted, prefixed or JSON-keyed",
   assert.deepEqual(report.sanitisation.categories, ["named credential"]);
 });
 
+test("credentials embedded in URLs are redacted while the host is kept", () => {
+  const report = analyseBundle(stderrBundle([
+    "connect ECONNREFUSED postgres://admin:url-hidden@db.example.test:5432/app",
+    "cache unavailable at redis://:url-hidden@cache.example.test:6379",
+    "health check https://status.example.test:8443/ready"
+  ].join("\n")));
+  const text = report.timeline[0].text;
+  assert.doesNotMatch(text, /admin|url-hidden/);
+  assert.match(text, /postgres:\/\/\[redacted URL credential\]@db\.example\.test:5432\/app/);
+  assert.match(text, /https:\/\/status\.example\.test:8443\/ready/);
+  assert.equal(report.sanitisation.replacementCount, 2);
+});
+
 test("malformed and duplicate evidence is rejected", () => {
   const malformed = {
     format: "node-coroner.bundle.v1",

@@ -12,6 +12,11 @@ const SECRET_PATTERNS = [
     replacement: (_match, prefix, key) =>
       `${prefix}${key}=[redacted environment value]`
   },
+  {
+    label: "URL credential",
+    expression: /\b([a-z][a-z0-9+.-]{0,31}:\/\/)[^\s:@\/]*:[^\s@\/]+@/gi,
+    replacement: (_match, scheme) => `${scheme}[redacted URL credential]@`
+  },
   { label: "Unix path", expression: /(?<![\w./])(?:file:\/\/)?\/(?:Users|home|var|opt|srv|tmp)\/[^\s"')\]]+/g },
   { label: "Windows path", expression: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g }
 ];
