@@ -148,6 +148,36 @@ test("Basic authorisation credentials are redacted and Bearer stays covered", ()
   assert.deepEqual(report.sanitisation.categories, ["basic credential", "bearer credential"]);
 });
 
+test("private and root paths, host names and network interfaces are redacted", () => {
+  const report = analyseBundle(parseBundle({
+    format: "node-coroner.bundle.v1",
+    nodeVersion: "22.21.1",
+    command: "node /root/example-app/server.js",
+    outcome: { exitCode: 1, signal: null },
+    evidence: [{
+      id: "diagnostic-1",
+      kind: "diagnostic",
+      source: "Node diagnostic report",
+      timestamp: "2026-07-24T01:00:00.000Z",
+      timestampQuality: "exact",
+      data: {
+        header: {
+          host: "example-laptop",
+          cwd: "/private/tmp/example-project",
+          commandLine: ["node", "--report-directory=/private/var/example-reports", "/root/example-app/server.js"],
+          networkInterfaces: [{ name: "en0", internal: false, mac: "aa:bb:cc:dd:ee:ff", address: "192.0.2.10", family: "IPv4" }]
+        }
+      }
+    }]
+  }));
+  assert.doesNotMatch(JSON.stringify(report), /example-laptop|example-project|example-reports|example-app|aa:bb:cc|192\.0\.2\.10/);
+  assert.equal(report.timeline[0].data.header.host, "[redacted host name]");
+  assert.equal(report.timeline[0].data.header.networkInterfaces, "[redacted network interfaces]");
+  for (const category of ["host name", "network interfaces", "Unix path"]) {
+    assert.ok(report.sanitisation.categories.includes(category), category);
+  }
+});
+
 test("malformed and duplicate evidence is rejected", () => {
   const malformed = {
     format: "node-coroner.bundle.v1",

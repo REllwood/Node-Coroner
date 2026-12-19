@@ -22,7 +22,7 @@ const SECRET_PATTERNS = [
     expression: /\b([a-z][a-z0-9+.-]{0,31}:\/\/)[^\s:@\/]*:[^\s@\/]+@/gi,
     replacement: (_match, scheme) => `${scheme}[redacted URL credential]@`
   },
-  { label: "Unix path", expression: /(?<![\w./])(?:file:\/\/)?\/(?:Users|home|var|opt|srv|tmp)\/[^\s"')\]]+/g },
+  { label: "Unix path", expression: /(?<![\w./])(?:file:\/\/)?\/(?:Users|home|root|private|var|opt|srv|tmp)\/[^\s"')\]]+/g },
   { label: "Windows path", expression: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g }
 ];
 
@@ -51,6 +51,8 @@ function protectedFieldCategory(key) {
   ) {
     return "environment values";
   }
+  if (["host", "hostname"].includes(normalised)) return "host name";
+  if (normalised === "networkinterfaces") return "network interfaces";
   if (
     /(api.?key|authori[sz]ation|cookie|credential|passw(or)?d|secret|token)/i.test(
       String(key)
