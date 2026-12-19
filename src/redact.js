@@ -8,7 +8,7 @@ const SECRET_PATTERNS = [
     replacement: (_match, prefix, key) =>
       `${prefix}${key}=[redacted environment value]`
   },
-  { label: "Unix path", expression: /(?:^|[\s"'(])\/(?:Users|home|var|opt|srv|tmp)\/[^\s"')]+/g },
+  { label: "Unix path", expression: /(?<![\w./])(?:file:\/\/)?\/(?:Users|home|var|opt|srv|tmp)\/[^\s"')\]]+/g },
   { label: "Windows path", expression: /\b[A-Za-z]:\\(?:[^\s"']+\\)*[^\s"']*/g }
 ];
 

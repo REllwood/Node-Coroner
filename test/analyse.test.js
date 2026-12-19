@@ -91,6 +91,22 @@ test("reports redact credentials and paths before rendering evidence", async () 
   assert.equal(oom.sanitisation.replacementCount, 1);
 });
 
+test("paths are redacted inside file URLs, option values and native stack frames", async () => {
+  const uncaught = analyseBundle(await fixture("uncaught-exception"));
+  assert.doesNotMatch(JSON.stringify(uncaught), /\/srv\/app/);
+  const report = analyseBundle(stderrBundle([
+    "    at submit (file:///Users/example/app/service.mjs:20:9)",
+    "    at file:///home/example/app/start.mjs:2:1",
+    " 1: 0x1025603e4 node::OOMErrorHandler(char const*) [/home/example/.nvm/versions/node/v22.21.1/bin/node]",
+    "node --report-directory=/Users/example/reports service.mjs"
+  ].join("\n")));
+  const text = report.timeline[0].text;
+  assert.doesNotMatch(text, /example/);
+  assert.match(text, /at submit \(\[redacted Unix path\]\)/);
+  assert.match(text, /\[\[redacted Unix path\]\]/);
+  assert.equal(report.sanitisation.replacementCount, 4);
+});
+
 test("malformed and duplicate evidence is rejected", () => {
   const malformed = {
     format: "node-coroner.bundle.v1",
