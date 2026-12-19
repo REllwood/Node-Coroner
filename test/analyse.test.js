@@ -210,6 +210,14 @@ test("malformed and duplicate evidence is rejected", () => {
   assert.throws(() => parseBundle("{"), BundleError);
 });
 
+test("a leading byte-order mark is accepted and stripped", async () => {
+  const source = await readFile(new URL("../fixtures/oom.json", import.meta.url), "utf8");
+  const bundle = parseBundle(`\uFEFF${source}`);
+  assert.equal(bundle.format, "node-coroner.bundle.v1");
+  assert.equal(analyseBundle(bundle).hypotheses[0].category, "out-of-memory");
+  assert.throws(() => parseBundle(`{}\uFEFF`), BundleError);
+});
+
 test("environment-shaped and sensitive-key values are redacted with truthful disclosure", () => {
   const bundle = parseBundle({
     format: "node-coroner.bundle.v1",

@@ -69,7 +69,7 @@ function normaliseEvidence(value, index) {
 export function parseBundle(input) {
   let raw;
   try {
-    raw = typeof input === "string" ? JSON.parse(input) : input;
+    raw = typeof input === "string" ? JSON.parse(input.replace(/^\uFEFF/, "")) : input;
   } catch (error) {
     throw new BundleError(`Bundle is not valid JSON: ${error.message}`);
   }
